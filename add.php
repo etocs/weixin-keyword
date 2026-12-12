@@ -1,14 +1,21 @@
 <?php
-session_start();
-if (!isset($_SESSION['logged_in'])) {
-    header("Location: login.php");
+require_once __DIR__ . '/config.php';
+requireAdminPost();
+
+$keyword = is_string($_POST['keyword'] ?? null) ? trim($_POST['keyword']) : '';
+$content = is_string($_POST['content'] ?? null) ? trim($_POST['content']) : '';
+if ($keyword === '' || $content === '') {
+    http_response_code(422);
+    exit('关键词和内容均不能为空');
 }
-if (isset($_POST['keyword']) && isset($_POST['content'])) {
-    $keyword = $_POST['keyword'];
-    $content = $_POST['content'];
-    $conn = mysqli_connect("mysql.ct8.pl", "m50503_wx", "Aa123456789", "m50503_wx");
-    $sql = "INSERT INTO keywords (keyword, content) VALUES ('$keyword', '$content')";
-    mysqli_query($conn, $sql);
-    header("Location: admin.php");
+
+try {
+    $conn = openDatabase();
+    $stmt = $conn->prepare('INSERT INTO keywords (keyword, content) VALUES (?, ?)');
+    $stmt->bind_param('ss', $keyword, $content);
+    $stmt->execute();
+    header('Location: admin.php', true, 303);
+} catch (mysqli_sql_exception $e) {
+    http_response_code(500);
+    exit('添加失败，请检查关键词是否重复或联系管理员');
 }
-?>

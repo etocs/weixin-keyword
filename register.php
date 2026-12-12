@@ -1,9 +1,12 @@
 <?php
 // register.php
-define('IN_APP', true);
-require_once 'config.php';
+require_once __DIR__ . '/config.php';
 
-session_start();
+// Registration creates an administrator. Enable only during controlled setup.
+if (getenv('ALLOW_ADMIN_REGISTRATION') !== '1') {
+    http_response_code(403);
+    exit('管理员注册未开放');
+}
 
 $errors = [];
 $success = '';
@@ -42,7 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['register'])) {
 
     if (empty($errors)) {
         try {
-            $conn = new mysqli(DB_HOST, DB_USER, DB_PASSWORD, DB_NAME);
+            $conn = openDatabase();
             if ($conn->connect_error) {
                 throw new Exception("数据库连接失败");
             }
@@ -73,7 +76,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['register'])) {
 
             $conn->close();
         } catch (Exception $e) {
-            $errors[] = $e->getMessage();
+            $errors[] = '注册失败，请联系管理员';
         }
     }
 }

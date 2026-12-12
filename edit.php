@@ -16,7 +16,7 @@ $id = (int)$_GET['id'];
 
 try {
     // 数据库连接
-    $conn = new mysqli(DB_HOST, DB_USER, DB_PASSWORD, DB_NAME);
+    $conn = openDatabase();
     if ($conn->connect_error) {
         throw new Exception("数据库连接失败: " . $conn->connect_error);
     }
@@ -90,6 +90,7 @@ try {
             </h2>
             
             <form method="post" action="update.php" id="editForm">
+                <input type="hidden" name="csrf" value="<?= csrfToken() ?>">
                 <input type="hidden" name="id" value="<?= $row['id'] ?>">
                 
                 <div class="mb-4">
