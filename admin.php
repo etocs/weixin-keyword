@@ -1,12 +1,9 @@
 <?php
-session_start();
-require_once 'config.php';
+require_once __DIR__ . '/config.php';
 
-// 验证登录状态
-if (!isset($_SESSION['logged_in'])) {
-    header("Location: login.php");
-    exit();
-}
+requireAdmin();
+$summary = $_SESSION['import_summary'] ?? null;
+unset($_SESSION['import_summary']);
 ?>
 <!DOCTYPE html>
 <html lang="zh-CN">
@@ -146,6 +143,9 @@ if (!isset($_SESSION['logged_in'])) {
                 </div>
             </div>
 
+            <?php if ($summary): ?>
+                <div class="alert alert-info" role="status">导入成功 <?= (int)$summary['inserted'] ?> 条，跳过 <?= (int)$summary['skipped'] ?> 条。</div>
+            <?php endif; ?>
             <div class="mb-4">
                 <div class="btn-group">
                     <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addKeywordModal">
@@ -168,7 +168,7 @@ if (!isset($_SESSION['logged_in'])) {
                 <tbody>
                     <?php
                     try {
-                        $conn = new mysqli(DB_HOST, DB_USER, DB_PASSWORD, DB_NAME);
+                        $conn = openDatabase();
                         if ($conn->connect_error) {
                             throw new Exception("数据库连接失败: " . $conn->connect_error);
                         }
@@ -185,8 +185,10 @@ if (!isset($_SESSION['logged_in'])) {
                                 echo "<a href='edit.php?id=" . $row['id'] . "' class='btn btn-sm btn-warning'>";
                                 echo "<i class='fas fa-edit me-2'></i>编辑";
                                 echo "</a>";
-                                echo "<a href='delete.php?id=" . $row['id'] . "' class='btn btn-sm btn-danger'>";
-                                echo "<i class='fas fa-trash me-2'></i>删除";
+                                echo "<form method='post' action='delete.php' onsubmit='return confirm(&quot;确认删除这条关键词？&quot;)'>";
+                                echo "<input type='hidden' name='csrf' value='" . csrfToken() . "'>";
+                                echo "<input type='hidden' name='id' value='" . (int)$row['id'] . "'>";
+                                echo "<button class='btn btn-sm btn-danger'><i class='fas fa-trash me-2'></i>删除</button></form>";
                                 echo "</a>";
                                 echo "</td>";
                                 echo "</tr>";
@@ -212,6 +214,7 @@ if (!isset($_SESSION['logged_in'])) {
         <div class="modal-dialog">
             <div class="modal-content">
                 <form method="post" action="add.php">
+                    <input type="hidden" name="csrf" value="<?= csrfToken() ?>">
                     <div class="modal-header">
                         <h5 class="modal-title">添加关键词</h5>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
@@ -238,15 +241,16 @@ if (!isset($_SESSION['logged_in'])) {
         <div class="modal-dialog">
             <div class="modal-content">
                 <form method="post" action="import.php" enctype="multipart/form-data">
+                    <input type="hidden" name="csrf" value="<?= csrfToken() ?>">
                     <div class="modal-header">
                         <h5 class="modal-title">导入关键词</h5>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
                     <div class="modal-body">
                         <div class="mb-3">
-                            <input type="file" class="form-control" name="file" accept=".txt" required>
+                            <input type="file" class="form-control" name="file" accept=".txt,.csv" required>
                             <div class="form-text">
-                                支持.txt格式文件，每行一个关键词，格式为：关键词,内容
+                                UTF-8 的 .txt 或 .csv，每行「关键词,内容」，不含表头，最大 500 KB。
                             </div>
                         </div>
                     </div>
@@ -261,16 +265,8 @@ if (!isset($_SESSION['logged_in'])) {
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
     <script>
-        $(document).ready(function() {
-            // 表单提交反馈
-            $('form').submit(function() {
-                $(this).prepend('<div class="alert alert-info"><i class="fas fa-spinner fa-spin me-2"></i>正在处理...</div>');
-            });
-
-            // 模态框关闭时重置表单
-            $('.modal').on('hidden.bs.modal', function() {
-                $(this).find('form')[0].reset();
-            });
+        document.querySelectorAll('.modal').forEach(modal => {
+            modal.addEventListener('hidden.bs.modal', () => modal.querySelector('form').reset());
         });
     </script>
 </body>

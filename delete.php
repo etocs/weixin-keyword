@@ -1,43 +1,29 @@
 <?php
 // delete.php
-define('IN_APP', true);
-session_start();
-
 // 包含配置文件
-require_once 'config.php';
+require_once __DIR__ . '/config.php';
 
-// 验证登录状态
-if (!isset($_SESSION['logged_in'])) {
-    header("Location: login.php");
-    exit();
-}
+requireAdminPost();
 
 // 验证参数有效性
-if (!isset($_GET['id']) || !ctype_digit($_GET['id'])) {
+if (!is_string($_POST['id'] ?? null) || !ctype_digit($_POST['id'])) {
     die("非法请求：参数格式错误");
 }
 
 try {
     // 创建数据库连接
-    $conn = new mysqli(DB_HOST, DB_USER, DB_PASSWORD, DB_NAME);
+    $conn = openDatabase();
     if ($conn->connect_error) {
         throw new Exception("数据库连接失败: " . $conn->connect_error);
     }
 
     // 使用预处理语句防止SQL注入
     $stmt = $conn->prepare("DELETE FROM keywords WHERE id = ?");
-    $stmt->bind_param("i", $_GET['id']);
+    $stmt->bind_param("i", $_POST['id']);
     
     // 执行删除操作
     if ($stmt->execute()) {
-        // 记录操作日志（可选）
-        $log = sprintf(
-            "[%s] 用户 %s 删除记录 ID:%s",
-            date('Y-m-d H:i:s'),
-            $_SESSION['username'],
-            $_GET['id']
-        );
-        file_put_contents('operation.log', $log.PHP_EOL, FILE_APPEND);
+        error_log(sprintf('Deleted keyword id=%d by user id=%d', $_POST['id'], $_SESSION['user_id']));
     } else {
         throw new Exception("删除失败: " . $stmt->error);
     }

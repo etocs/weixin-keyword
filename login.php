@@ -1,9 +1,11 @@
 <?php
-session_start();
-require_once 'config.php';
+require_once __DIR__ . '/config.php';
 
 // 登录尝试限制
-if (($_SESSION['login_attempts'] ?? 0) > 5) {
+if (time() - ($_SESSION['last_failure'] ?? 0) >= 900) {
+    unset($_SESSION['login_attempts'], $_SESSION['last_failure']);
+}
+if (($_SESSION['login_attempts'] ?? 0) >= 5) {
     die("登录尝试次数过多，请15分钟后再试");
 }
 
@@ -12,7 +14,7 @@ if (isset($_POST['login'])) {
     $password = $_POST['password'];
 
     try {
-        $conn = new mysqli(DB_HOST, DB_USER, DB_PASSWORD, DB_NAME);
+        $conn = openDatabase();
         if ($conn->connect_error) {
             throw new Exception("数据库连接失败");
         }
@@ -40,6 +42,8 @@ if (isset($_POST['login'])) {
                 $_SESSION = [];
                 $_SESSION['logged_in'] = true;
                 $_SESSION['user_id'] = $user['id'];
+                $_SESSION['username'] = $user['username'];
+                $_SESSION['last_activity'] = time();
                 $_SESSION['user_agent'] = $_SERVER['HTTP_USER_AGENT'];
                 $_SESSION['ip_address'] = $_SERVER['REMOTE_ADDR'];
 
@@ -53,7 +57,8 @@ if (isset($_POST['login'])) {
         }
     } catch (Exception $e) {
         $_SESSION['login_attempts'] = ($_SESSION['login_attempts'] ?? 0) + 1;
-        $error = $e->getMessage();
+        $_SESSION['last_failure'] = time();
+        $error = '登录失败，请检查用户名和密码或联系管理员';
     } finally {
         if (isset($conn)) $conn->close();
     }
